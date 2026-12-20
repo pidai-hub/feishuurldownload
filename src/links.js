@@ -8,16 +8,21 @@ function valid(url) {
   }
 }
 
+function trimLink(value) {
+  return value.replace(/^[\s\u200b]+|[\s\u200b]+$/g, '')
+}
+
 export function linksIn(cell) {
   if (Array.isArray(cell)) return cell.flatMap(linksIn)
   if (typeof cell?.link === 'string') {
-    const url = cell.link.trim()
+    const url = trimLink(cell.link)
     return valid(url) ? [url] : []
   }
   const text = typeof cell === 'string' ? cell : cell?.type === 'text' ? cell.text : ''
   if (!text) return []
   const found = text.match(/\bhttps?:\/\/[^\s<>"“”‘’。，；、！【】]+/gi) || []
   return found.map(value => {
+    value = trimLink(value)
     let url = value.includes('?') ? value : value.replace(/[.,;'!]+$/, '')
     if (url.endsWith('）') && !url.includes('（')) url = url.slice(0, -1)
     if (url.endsWith(')') && !url.includes('(')) url = url.slice(0, -1)

@@ -38,3 +38,11 @@ test('保留文件名中的中文括号和查询参数末尾符号，识别并�
   assert.deepEqual(linksIn(a + '，' + b),[a,b])
   assert.deepEqual(linksIn('链接（https://example.org/a.png）。'),['https://example.org/a.png'])
 })
+
+test('忽略复制链接首尾的零宽空格，保留内部编码与签名', () => {
+  const addr = 'https://example.org/image.png?sig=abc%2Bdef%3D&name=%E2%80%8B'
+  const copied = ' \u200b' + addr + '\u200b '
+  assert.deepEqual(linksIn(copied), [addr])
+  assert.deepEqual(linksIn({type:'url', link:copied}), [addr])
+  assert.deepEqual(linksIn('https://example.org/image.png\u200b'), ['https://example.org/image.png'])
+})

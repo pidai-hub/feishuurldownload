@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>链接打包下载</title>
-  <script type="module" crossorigin src="./assets/index-wLaQtXfa.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CREndBJT.css">
+  <script type="module" crossorigin src="./assets/index-CDbcARl9.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DwiXLLg7.css">
 </head>
 <body>
   <main>
@@ -16,6 +16,7 @@
         <path d="M18 8v14m-6-6 6 6 6-6M9 22v4h18v-4" stroke="white"/>
       </svg>
       <h1 data-i="title">链接打包下载</h1>
+      <small id="version"></small>
       <button id="refresh" type="button" aria-label="刷新">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10A8 8 0 1 0 19 16M20 4v6h-6"/></svg>
       </button>
@@ -39,8 +40,7 @@
       </div>
       <progress hidden id="progress" aria-labelledby="status"></progress>
       <p id="notice" hidden></p>
-      <ul id="preview"></ul>
-      <button id="more" type="button" aria-controls="preview" hidden></button>
+      <ul id="preview" aria-labelledby="status" tabindex="0"></ul>
     </section>
     <footer hidden id="footer">
       <p data-i="format"></p>

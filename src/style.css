@@ -26,6 +26,7 @@ svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; s
 header,.scope,.heading,.line { display:flex; align-items:center; gap:10px }
 .mark { height:36px; width:36px; color:var(--brand) }
 h1 { font-size:19px; font-weight:650; line-height:1.35 }
+#version { color:var(--muted); white-space:nowrap }
 #refresh { margin-left:auto; color:var(--muted); padding:0 10px }
 .scope { margin-bottom:16px; font-size:13px; color:var(--muted) }
 strong { color:var(--text); font-weight:500 }
@@ -44,13 +45,13 @@ li[aria-selected="true"] { color:var(--brand); background:var(--focus) }
 .content { flex:1; min-height:100px }
 .heading { flex-wrap:wrap; justify-content:space-between; gap:4px }
 #notice { background:var(--soft); padding:16px; border-radius:var(--radius); overflow-wrap:anywhere }
-#preview:not(:empty) { margin-top:12px; border:1px solid var(--line); border-radius:var(--radius) }
+#preview:empty { display:none }
+#preview:not(:empty) { margin-top:12px; max-height:min(350px, 40vh); overflow-y:auto; scrollbar-width:thin; border:1px solid var(--line); border-radius:var(--radius) }
 #preview li { padding:10px 12px }
 #preview li+li { border-top:1px solid var(--line) }
 .line { font-size:13px; font-variant-numeric:tabular-nums }
 .line span:first-child { color:var(--muted); flex:none; min-width:4em }
 .issue,.issue p { color:var(--issue) }
-#more { width:100%; margin-top:4px; color:var(--brand); font-size:13px }
 progress { width:100%; height:6px; margin-top:10px; accent-color:var(--brand) }
 footer { border-top:1px solid var(--line); padding-top:14px }
 footer p { margin:0 }

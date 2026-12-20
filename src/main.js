@@ -1,4 +1,5 @@
 import { bitable, FieldType } from '@lark-base-open/js-sdk'
+import { version } from '../package.json'
 import { readView, sameBatch } from './view.js'
 import { makeArchive } from './archive.js'
 import { createPicker } from './picker.js'
@@ -32,8 +33,11 @@ function status(title, detail = '', notice = '') {
 
 function preview(items, offset = 0) {
   const list = el('preview')
-  if (!offset) list.replaceChildren()
-  const rows = items.slice(offset, offset + (offset ? 20 : 5)).map(({row, url, reason}) => {
+  if (!offset) {
+    list.replaceChildren()
+    list.scrollTop = 0
+  }
+  const rows = items.slice(offset, offset + 50).map(({row, url, reason}) => {
     const item = document.createElement('li')
     const line = document.createElement('div')
     line.className = 'line'
@@ -55,10 +59,9 @@ function preview(items, offset = 0) {
   })
   list.append(...rows)
   const next = offset + rows.length
-  const more = el('more')
-  more.hidden = next >= items.length
-  more.textContent = t('more', {n:items.length - next})
-  more.onclick = more.hidden ? null : () => preview(items, next)
+  list.onscroll = next >= items.length ? null : () => {
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 100) preview(items, next)
+  }
 }
 
 function schedule() {
@@ -125,7 +128,7 @@ async function download(links) {
     const title = blob ? t('result', {n:n - skipped}) : t('allSkipped', {n})
     const detail = blob && skipped ? t('failed', {n:skipped}) : ''
     const unreadable = failures.some(item => item.reason === messages.network)
-    status(title, detail, unreadable ? t('networkHint') : '')
+    status(title, detail, unreadable ? t(local ? 'localHint' : 'networkHint') : '')
     preview(skipped ? failures : links)
     if (blob) {
       const save = el('save')
@@ -171,6 +174,7 @@ async function refresh(fieldId = preferred, start = false) {
 }
 
 async function init() {
+  el('version').textContent = 'v' + version
   language(navigator.language)
   el('refresh').onclick = () => location.reload()
   el('action').onclick = () => controller ? controller.abort() : refresh(current.fieldId, true)
