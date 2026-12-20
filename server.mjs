@@ -38,7 +38,7 @@ async function download(req, res) {
 
   const stop = new AbortController();
   res.on('close', () => stop.abort());
-  const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(90000)]);
+  const signal = stop.signal;
   let url = URL.parse(body);
   for (let hop = 0; hop <= 5; hop++) {
     if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password)
@@ -56,7 +56,7 @@ async function download(req, res) {
       client.get(url, {
         signal, agent: false, family, lookup: (_, options, cb) => cb(null, address, family),
         headers: { 'User-Agent': 'Feishu-URL-ZIP/1.0', 'Accept-Encoding': 'identity' }
-      }, resolve).on('error', reject);
+      }, resolve).on('error', reject).setTimeout(90000, () => stop.abort());
     });
 
     const { statusCode, headers } = upstream;

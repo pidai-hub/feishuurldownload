@@ -31,9 +31,16 @@ async function download(url, local, signal, messages) {
   const request = new AbortController()
   const abort = () => request.abort()
   signal?.addEventListener('abort', abort)
-  const timer = setTimeout(() => request.abort(new DOMException(messages.timeout, 'TimeoutError')), 90000)
+  let timer
+  const resetTimeout = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => request.abort(new DOMException(messages.timeout, 'TimeoutError')), 90000)
+  }
+  resetTimeout()
   try {
-    return await fetchFile(url, local, request.signal, messages)
+    return await fetchFile(url, local, request.signal, messages, resetTimeout)
+  } catch (error) {
+    throw request.signal.reason ?? error
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', abort)
@@ -50,7 +57,7 @@ function httpReason(status, messages) {
   return status >= 500 ? messages.server : messages.unexpected
 }
 
-async function fetchFile(url, local, request, messages) {
+async function fetchFile(url, local, request, messages, resetTimeout) {
   const response = local
     ? await fetch('/api/file', {method:'POST', headers:{'X-Plugin':'url-zip'}, body:url, signal:request})
     : await fetch(url, {credentials:'omit', referrerPolicy:'no-referrer', signal:request})
@@ -58,7 +65,15 @@ async function fetchFile(url, local, request, messages) {
     await response.body?.cancel()
     throw new Error('HTTP ' + response.status + ' · ' + httpReason(response.status, messages))
   }
-  const file = await response.blob()
+  if (!response.body) throw new Error(messages.blank)
+  resetTimeout()
+  const stream = response.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      resetTimeout()
+      controller.enqueue(chunk)
+    }
+  }))
+  const file = await new Response(stream, {headers:response.headers}).blob()
   if (!file.size) throw new Error(messages.blank)
   const type = file.type.split(';')[0]
   const head = await file.slice(0, 512).text()

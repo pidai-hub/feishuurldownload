@@ -147,3 +147,47 @@ test('不需要浏览器提供 AbortSignal.any 也可下载', async t => {
   const {blob} = await makeArchive([item], {signal:new AbortController().signal})
   assert.ok(blob)
 })
+
+test('持续有数据的大文件可下载超过 90 秒，停滞 90 秒的请求跳过并继续', async t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  let call = 0
+  t.mock.method(globalThis, 'fetch', async (_, {signal}) => {
+    const stalled = ++call === 2
+    return new Response(new ReadableStream({
+      start(controller) {
+        signal.addEventListener('abort', () => controller.error(signal.reason))
+      },
+      async pull(controller) {
+        await new Promise(resolve => setImmediate(resolve))
+        t.mock.timers.tick(stalled ? 91000 : 40000)
+        if (signal.aborted) return
+        controller.enqueue(Uint8Array.of(++this.count))
+        if (this.count === 3) controller.close()
+      },
+      count: 0
+    }))
+  })
+  const {blob, failures} = await makeArchive([item, {...item,row:5}, item], {local:false})
+  assert.deepEqual(failures.map(f => f.row), [5])
+  assert.match(failures[0].reason, /超时/)
+  const files = await unpack(blob)
+  assert.deepEqual(Object.keys(files).map(n => n.slice(-8)), ['_001.png','_003.png'])
+  assert.deepEqual(Object.values(files)[0], Uint8Array.of(1,2,3))
+})
+
+test('下载流开始后取消，不打包部分内容也不请求下一条', async t => {
+  const controller = new AbortController()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (_, {signal}) => {
+    calls++
+    return new Response(new ReadableStream({
+      start(stream) {
+        signal.addEventListener('abort', () => stream.error(signal.reason))
+        stream.enqueue(Uint8Array.of(1,2,3))
+        setImmediate(() => controller.abort())
+      }
+    }))
+  })
+  await assert.rejects(makeArchive([item,item], {signal:controller.signal}), {name:'AbortError'})
+  assert.equal(calls, 1)
+})
