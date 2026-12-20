@@ -32,6 +32,61 @@ test('同一链接逐次下载，单项失败不改变后续编号和文件内�
   assert.deepEqual(Object.values(files), [Uint8Array.of(0,1,255), Uint8Array.of(0,3,255)])
 })
 
+test('失效、受限和无法读取的链接逐条说明，后续正常文件保留原序号', async t => {
+  const statuses = [404, 410, 401, 403, 429, 503, 0, 200]
+  const links = statuses.map((_, i) => ({...item, row:i + 3}))
+  t.mock.method(globalThis, 'fetch', async () => {
+    const status = statuses.shift()
+    if (!status) throw new TypeError('Failed to fetch ' + item.url)
+    return new Response('ok', {status})
+  })
+  const {blob, failures} = await makeArchive(links, {local:false})
+  assert.deepEqual(failures.map(f => f.row), [3, 4, 5, 6, 7, 8, 9])
+  const reasons = failures.map(f => f.reason)
+  assert.match(reasons[0], /404.*找不到文件/)
+  assert.match(reasons[1], /410.*已移除/)
+  assert.match(reasons[2], /401.*权限/)
+  assert.match(reasons[3], /403.*权限/)
+  assert.match(reasons[4], /429.*频繁/)
+  assert.match(reasons[5], /503.*服务/)
+  assert.match(reasons[6], /网络.*跨域/)
+  assert.doesNotMatch(reasons[6], /404|已失效|token/)
+  const files = await unpack(blob)
+  assert.equal(Object.keys(files).length, 1)
+  assert.match(Object.keys(files)[0], /_008\.png$/)
+  assert.deepEqual(Object.values(files)[0], new TextEncoder().encode('ok'))
+})
+
+test('本机模式下全部失效或超时时逐项说明且不生成 ZIP', async t => {
+  let attempt = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (attempt++) throw new DOMException('timeout', 'TimeoutError')
+    return new Response(null, {status:404})
+  })
+  const {blob, failures} = await makeArchive([item, item], {local:true})
+  assert.equal(blob, null)
+  assert.match(failures[0].reason, /404.*更新链接/)
+  assert.match(failures[1].reason, /超时/)
+})
+
+test('识别 HTTP 200 返回的对象存储文件缺失错误，保留正常 XML', async t => {
+  const error = '<Error><Code>NoSuchKey</Code><Message>Missing</Message></Error>'
+  const data = '<Report>' + error + '</Report>'
+  const bodies = ['<?xml version="1.0"?>\n' + error, data]
+  t.mock.method(globalThis, 'fetch', async () => new Response(bodies.shift(), {
+    headers:{'Content-Type':'application/xml'}
+  }))
+  const link = {row:1, url:'https://example.org/file.xml'}
+  const {blob, failures} = await makeArchive([link, link], {local:false})
+  assert.equal(failures.length, 1)
+  assert.match(failures[0].reason, /找不到文件/)
+  assert.doesNotMatch(failures[0].reason, /404/)
+  const files = await unpack(blob)
+  assert.equal(Object.keys(files).length, 1)
+  assert.match(Object.keys(files)[0], /_002\.xml$/)
+  assert.equal(new TextDecoder().decode(Object.values(files)[0]), data)
+})
+
 test('本机服务通过响应文件名、最终 URL 和类型推断安全后缀', async t => {
   const headers = [
     {'Content-Disposition': "attachment; filename*=UTF-8''..%2Freport.pdf"},

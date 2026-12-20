@@ -40,13 +40,23 @@ async function download(url, local, signal, messages) {
   }
 }
 
+function httpReason(status, messages) {
+  if (status === 204) return messages.blank
+  if (status === 401 || status === 403) return messages.denied
+  if (status === 404) return messages.missing
+  if (status === 410) return messages.gone
+  if (status === 408 || status === 504) return messages.timeout
+  if (status === 429) return messages.rateLimit
+  return status >= 500 ? messages.server : messages.unexpected
+}
+
 async function fetchFile(url, local, request, messages) {
   const response = local
     ? await fetch('/api/file', {method:'POST', headers:{'X-Plugin':'url-zip'}, body:url, signal:request})
     : await fetch(url, {credentials:'omit', referrerPolicy:'no-referrer', signal:request})
   if (response.status !== 200) {
     await response.body?.cancel()
-    throw new Error('HTTP ' + response.status)
+    throw new Error('HTTP ' + response.status + ' · ' + httpReason(response.status, messages))
   }
   const file = await response.blob()
   if (!file.size) throw new Error(messages.blank)
@@ -54,6 +64,9 @@ async function fetchFile(url, local, request, messages) {
   const head = await file.slice(0, 512).text()
   if (type === 'text/html' || type === 'application/xhtml+xml' || /^\s*<(?:!doctype html|html|head|body)\b/i.test(head)) {
     throw new Error(messages.html)
+  }
+  if (/^\s*(?:<\?xml[^>]*\?>\s*)?<Error>\s*<Code>\s*NoSuchKey\s*<\/Code>/.test(head)) {
+    throw new Error(messages.missing)
   }
   return {file, ext: extension(response, url, type)}
 }

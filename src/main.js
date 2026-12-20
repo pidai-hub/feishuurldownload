@@ -30,8 +30,10 @@ function status(title, detail = '', notice = '') {
   el('notice').hidden = !notice
 }
 
-function preview(items) {
-  const rows = items.slice(0, 5).map(({row, url, reason}) => {
+function preview(items, offset = 0) {
+  const list = el('preview')
+  if (!offset) list.replaceChildren()
+  const rows = items.slice(offset, offset + (offset ? 20 : 5)).map(({row, url, reason}) => {
     const item = document.createElement('li')
     const line = document.createElement('div')
     line.className = 'line'
@@ -51,9 +53,12 @@ function preview(items) {
     }
     return item
   })
-  el('preview').replaceChildren(...rows)
-  el('more').hidden = items.length <= rows.length
-  el('more').textContent = t('more', {n:items.length - rows.length})
+  list.append(...rows)
+  const next = offset + rows.length
+  const more = el('more')
+  more.hidden = next >= items.length
+  more.textContent = t('more', {n:items.length - next})
+  more.onclick = more.hidden ? null : () => preview(items, next)
 }
 
 function schedule() {
@@ -116,8 +121,12 @@ async function download(links) {
   el('actionText').textContent = t('cancel')
   try {
     const {blob, name, failures} = await makeArchive(links, {local, messages, signal:controller.signal, onProgress})
-    status(t('result', {n:n - failures.length}), failures.length ? t('failed', {n:failures.length}) : '')
-    preview(failures.length ? failures : links)
+    const skipped = failures.length
+    const title = blob ? t('result', {n:n - skipped}) : t('allSkipped', {n})
+    const detail = blob && skipped ? t('failed', {n:skipped}) : ''
+    const unreadable = failures.some(item => item.reason === messages.network)
+    status(title, detail, unreadable ? t('networkHint') : '')
+    preview(skipped ? failures : links)
     if (blob) {
       const save = el('save')
       save.href = URL.createObjectURL(blob)
