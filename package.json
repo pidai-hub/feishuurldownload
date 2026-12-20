@@ -1,0 +1,20 @@
+{
+  "name": "feishu-url-zip",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build --base=./",
+    "test": "node --test",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@lark-base-open/js-sdk": "1.0.2",
+    "fflate": "0.8.2"
+  },
+  "devDependencies": {
+    "vite": "6.4.3"
+  },
+  "output": "dist"
+}
